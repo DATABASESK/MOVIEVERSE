@@ -7,6 +7,7 @@ import Option from "./Option";
 import Server from "./Server";
 import TheaterOverlay from "./TheaterOverlay";
 import WatchParty from "@/components/WatchParty/WatchParty";
+import CastToTV from "@/components/CastToTV/CastToTV";
 
 const MainVideo = () => {
   const { watchInfo, MovieInfo } = useWatchContext();
@@ -46,6 +47,9 @@ const MainVideo = () => {
 
         {/* Player options */}
         <Option />
+
+        {/* Cast phone -> TV with phone remote */}
+        <CastToTV />
 
         {/* Watch Party with friends */}
         <WatchParty />
