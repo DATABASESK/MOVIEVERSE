@@ -1,14 +1,26 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useWatchContext } from "@/context/Watch";
 import { useWatchSettingContext } from "@/context/WatchSetting";
 import Option from "./Option";
 import Server from "./Server";
 import TheaterOverlay from "./TheaterOverlay";
+import WatchParty from "@/components/WatchParty/WatchParty";
 
 const MainVideo = () => {
   const { watchInfo, MovieInfo } = useWatchContext();
   const { watchSetting } = useWatchSettingContext();
+  // Watch Party "Start Together" reloads the embed player for everyone at
+  // the same moment by remounting the iframe.
+  const [partyRestartKey, setPartyRestartKey] = useState(0);
+
+  useEffect(() => {
+    const onPartyRestart = () => setPartyRestartKey((k) => k + 1);
+    window.addEventListener("movieverse:party-restart", onPartyRestart);
+    return () =>
+      window.removeEventListener("movieverse:party-restart", onPartyRestart);
+  }, []);
 
   return (
     <>
@@ -16,6 +28,7 @@ const MainVideo = () => {
 
         {/* Normal movie player */}
         <iframe
+          key={partyRestartKey}
           src={watchInfo?.url}
           className="aspect-video w-full"
           allowFullScreen
@@ -33,6 +46,9 @@ const MainVideo = () => {
 
         {/* Player options */}
         <Option />
+
+        {/* Watch Party with friends */}
+        <WatchParty />
 
         {/* Server selection */}
         <div className="h-full min-h-[124px] bg-[#484460] text-slate-100 flex rounded-md overflow-hidden mt-4 shadow-[3px_13px_29px_0px_#48455fbd] max-[880px]:flex-col">
