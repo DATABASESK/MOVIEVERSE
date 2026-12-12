@@ -68,11 +68,13 @@ export default function WatchParty() {
   const peerRef = useRef(null);
   const connsRef = useRef(new Map()); // peerId -> { conn, name }
   const modeRef = useRef("idle");
+  const codeRef = useRef("");
   const nameRef = useRef("");
   const chatEndRef = useRef(null);
   const countdownTimerRef = useRef(null);
 
   modeRef.current = mode;
+  codeRef.current = code;
   nameRef.current = name;
 
   const pushMessage = useCallback((msg) => {
@@ -141,7 +143,9 @@ export default function WatchParty() {
             params.set("se", String(m.season || 1));
             params.set("ep", String(m.episode || 1));
           }
-          params.set("party", code);
+          const partyCode = codeRef.current || code;
+          params.set("party", partyCode);
+          window.sessionStorage.setItem("movieverse-party-autojoin", partyCode);
           window.location.href = `/watch/${m.MovieId}?${params.toString()}`;
         }
         break;
@@ -283,7 +287,14 @@ export default function WatchParty() {
     if (partyParam) {
       setOpen(true);
       setJoinCode(partyParam.toUpperCase());
-      setStatus("Your friend invited you! Enter your name and tap Join Party.");
+      const autojoin = window.sessionStorage.getItem("movieverse-party-autojoin");
+      if (autojoin && autojoin === partyParam.toUpperCase()) {
+        window.sessionStorage.removeItem("movieverse-party-autojoin");
+        setStatus("Joining your friend's party…");
+        setTimeout(() => joinParty(partyParam.toUpperCase()), 600);
+      } else {
+        setStatus("Your friend invited you! Enter your name and tap Join Party.");
+      }
     }
     return () => {
       if (countdownTimerRef.current) clearTimeout(countdownTimerRef.current);
