@@ -15,13 +15,28 @@ const MainVideo = () => {
   // Watch Party "Start Together" reloads the embed player for everyone at
   // the same moment by remounting the iframe.
   const [partyRestartKey, setPartyRestartKey] = useState(0);
+  const [seekSeconds, setSeekSeconds] = useState(0);
 
   useEffect(() => {
-    const onPartyRestart = () => setPartyRestartKey((k) => k + 1);
+    const onPartyRestart = () => { setSeekSeconds(0); setPartyRestartKey((k) => k + 1); };
+    const onPartySeek = (e) => {
+      const sec = Math.max(0, Math.floor(e.detail?.seconds || 0));
+      setSeekSeconds(sec);
+      setPartyRestartKey((k) => k + 1);
+    };
     window.addEventListener("movieverse:party-restart", onPartyRestart);
-    return () =>
+    window.addEventListener("movieverse:party-seek", onPartySeek);
+    return () => {
       window.removeEventListener("movieverse:party-restart", onPartyRestart);
+      window.removeEventListener("movieverse:party-seek", onPartySeek);
+    };
   }, []);
+
+  const playerSrc = watchInfo?.url
+    ? seekSeconds > 0
+      ? `${watchInfo.url}${watchInfo.url.includes("?") ? "&" : "?"}t=${seekSeconds}&start=${seekSeconds}`
+      : watchInfo.url
+    : watchInfo?.url;
 
   return (
     <>
@@ -30,7 +45,7 @@ const MainVideo = () => {
         {/* Normal movie player */}
         <iframe
           key={partyRestartKey}
-          src={watchInfo?.url}
+          src={playerSrc}
           className="aspect-video w-full"
           allowFullScreen
           loading="lazy"

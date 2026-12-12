@@ -266,7 +266,7 @@ const clock=new THREE.Clock();
 
 const SCREEN_Z=-18.0;
 const SCREEN_Y=10.8;
-const SCREEN_W=30.0;
+const SCREEN_W=33.0;
 const SCREEN_H=21.0;
 const ROOM_W=36.0;
 const ROOM_D=40.0;
@@ -277,7 +277,7 @@ const roomFill=new THREE.AmbientLight(0xfff2e0,0.10);
 scene.add(roomFill);
 const key=new THREE.DirectionalLight(0xffe7d0,.55);
 key.position.set(0,14,-8); key.castShadow=true; key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-20;key.shadow.camera.right=20;key.shadow.camera.top=20;key.shadow.camera.bottom=-20;key.shadow.camera.near=1;key.shadow.camera.far=45;key.shadow.bias=-0.0004;key.shadow.normalBias=.03; scene.add(key);
-const screenGlow=new THREE.PointLight(0xcfe4ff,260,42,1.8);
+const screenGlow=new THREE.PointLight(0xcfe4ff,150,42,1.8);
 screenGlow.position.set(0,9.5,-15.5); scene.add(screenGlow);
 const warmL=new THREE.PointLight(0xff8a3d,42,20,1.9); warmL.position.set(-13,4.5,-4); scene.add(warmL);
 const warmR=warmL.clone(); warmR.position.x=13; scene.add(warmR);
@@ -386,8 +386,8 @@ function makeCurtain(xPos){
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x4a0d12,roughness:.98,side:THREE.DoubleSide}));
   m.position.set(xPos,ROOM_H/2,SCREEN_Z-.25); m.castShadow=true; scene.add(m); return m;
 }
-makeCurtain(-SCREEN_W/2-2.45);
-makeCurtain( SCREEN_W/2+2.45);
+makeCurtain(-SCREEN_W/2-1.1);
+makeCurtain( SCREEN_W/2+1.1);
 const curtainRail=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,ROOM_W+6,16),mat(0x8b6914,.4,.5));
 curtainRail.rotation.z=Math.PI/2; curtainRail.position.set(0,ROOM_H-.22,SCREEN_Z-.18); scene.add(curtainRail);
 
@@ -420,8 +420,8 @@ curvedRail(SCREEN_Y+SCREEN_H/2+.14); curvedRail(SCREEN_Y-SCREEN_H/2-.14);
    same 30 × 21 physical screen and masked to 16:9, preserving the reference
    theatre proportions without pretending an external iframe can become a
    Three.js VideoTexture. */
-const MOVIE_W=30;
-const MOVIE_H=16.875;
+const MOVIE_W=33;
+const MOVIE_H=18.5625;
 const movieObject=new CSS3DObject(movieFrame);
 movieObject.position.set(0,SCREEN_Y,SCREEN_Z-.16);
 movieObject.scale.set(MOVIE_W/1200,MOVIE_W/1200,MOVIE_W/1200);
@@ -438,10 +438,6 @@ cssScene.add(movieObject);
   mkBar(fw,bar,0,SCREEN_Y-MOVIE_H/2-bar/2+.02);
   mkBar(bar,MOVIE_H,-SCREEN_W/2-bar/2+.02,SCREEN_Y);
   mkBar(bar,MOVIE_H, SCREEN_W/2+bar/2-.02,SCREEN_Y);
-  const halo=new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W*1.25,MOVIE_H*1.45),
-    new THREE.MeshBasicMaterial({color:0x8fb7e8,transparent:true,opacity:.055,
-      blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(0,SCREEN_Y,SCREEN_Z-.55); scene.add(halo);
 }
 /* Black top/bottom masking on the physical screen. */
 // No opaque WebGL movie mask: the CSS3D iframe must remain visible through the transparent WebGL canvas.
@@ -451,30 +447,6 @@ cssScene.add(movieObject);
   const booth=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.5,.3),
     new THREE.MeshStandardMaterial({color:0x0a0a0c,roughness:.8}));
   booth.position.set(0,17.5,ROOM_D/2-.4); scene.add(booth);
-  const lens=new THREE.Mesh(new THREE.CircleGeometry(.34,32),
-    new THREE.MeshBasicMaterial({color:0xd9ecff}));
-  lens.position.set(0,17.5,ROOM_D/2-.58); lens.rotation.y=Math.PI; scene.add(lens);
-  const beamLen=ROOM_D/2-SCREEN_Z;
-  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,7.6,beamLen,32,1,true),
-    new THREE.MeshBasicMaterial({color:0xbdd8ff,transparent:true,opacity:.045,
-      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  beam.rotation.x=Math.PI/2;
-  beam.position.set(0,(17.5+SCREEN_Y)/2,(ROOM_D/2+SCREEN_Z)/2);
-  beam.rotation.x=Math.PI/2+Math.atan2(17.5-SCREEN_Y,beamLen);
-  scene.add(beam);
-  const dustGeo=new THREE.BufferGeometry();
-  const dn=420, dp=new Float32Array(dn*3);
-  for(let i=0;i<dn;i++){
-    const t=Math.random();
-    dp[i*3]=(Math.random()-.5)*(2+t*13);
-    dp[i*3+1]=SCREEN_Y+(17.5-SCREEN_Y)*(1-t)+(Math.random()-.5)*(1+t*6);
-    dp[i*3+2]=SCREEN_Z+t*beamLen;
-  }
-  dustGeo.setAttribute('position',new THREE.BufferAttribute(dp,3));
-  const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({
-    color:0xcfe2ff,size:.045,transparent:true,opacity:.5,
-    blending:THREE.AdditiveBlending,depthWrite:false}));
-  dust.name='projectorDust'; scene.add(dust);
   for(const sx of [-1,1]){
     const sign=new THREE.Mesh(new THREE.BoxGeometry(1.7,.5,.12),
       new THREE.MeshStandardMaterial({color:0x061206,emissive:0x1fae4e,emissiveIntensity:1.6}));
@@ -1357,10 +1329,7 @@ function render(){
     camera.position.set(0,3.65,6.2);
     camera.lookAt(0,SCREEN_Y,SCREEN_Z);
   }
-  const dust=scene.getObjectByName('projectorDust');
-  if(dust){dust.rotation.y=Math.sin(performance.now()*.00005)*.01;
-    dust.position.y=Math.sin(performance.now()*.0003)*.05;}
-  screenGlow.intensity=250+Math.sin(performance.now()*.004)*14;
+  screenGlow.intensity=150;
   webgl.render(scene,camera);
   css.render(cssScene,camera);
 }
