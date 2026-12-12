@@ -347,7 +347,7 @@ export default function WatchParty() {
   const inParty = mode !== "idle";
 
   return (
-    <div className="w-full bg-[#1b1a24] text-slate-100 rounded-md mt-3 overflow-hidden">
+    <div className="w-full shrink-0 bg-[#1b1a24] text-slate-100 rounded-md mt-3 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

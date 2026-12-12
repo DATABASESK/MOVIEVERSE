@@ -168,7 +168,7 @@ export default function CastToTV() {
 
   if (mode === "tv") {
     return (
-      <div className="w-full bg-[#1b1a24] text-slate-100 rounded-md mt-3 px-4 py-3">
+      <div className="w-full shrink-0 bg-[#1b1a24] text-slate-100 rounded-md mt-3 px-4 py-3">
         {banner && (
           <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-[#e50914] text-white text-xl font-bold rounded-xl px-6 py-3 shadow-2xl">
             {banner}
@@ -181,7 +181,7 @@ export default function CastToTV() {
   }
 
   return (
-    <div className="w-full bg-[#1b1a24] text-slate-100 rounded-md mt-3 overflow-hidden">
+    <div className="w-full shrink-0 bg-[#1b1a24] text-slate-100 rounded-md mt-3 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
