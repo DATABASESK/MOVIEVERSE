@@ -1,7 +1,6 @@
 import { nightTokyo } from "@/utils/fonts"
 import styles from "./header.module.css"
 import Link from "next/link"
-import Image from "next/image"
 import Links from "./Links"
 import Search from "./Search"
 import Responsive from "./Responsive"
@@ -17,11 +16,13 @@ const Header = () => {
           <Responsive />
 
           <Link href={"/"} className={`${nightTokyo.className} text-white flex items-center gap-2`}>
-            <Image
-              src="/images/logo.png"
-              alt="movieVerse"
+            {/* Red M logo (SVG wrapper so it stays crisp at any size) */}
+            <img
+              src="/images/logo.svg"
+              alt="Movie Verse"
               width={50}
-              height={50} />
+              height={50}
+              className="rounded-lg" />
             <span className="text-3xl">SK MOVIES</span>
           </Link>
 
