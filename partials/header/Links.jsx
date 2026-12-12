@@ -2,6 +2,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import styles from "./header.module.css"
+import JoinPartyButton from "@/components/WatchParty/JoinPartyButton"
 
 const Links = ({ isMobile }) => {
   const pathname = usePathname()
@@ -25,6 +26,7 @@ const Links = ({ isMobile }) => {
             {link}
           </Link>
         ))}
+        <JoinPartyButton isMobile />
       </div>
     )
   }
@@ -40,6 +42,7 @@ const Links = ({ isMobile }) => {
           {link}
         </Link>
       ))}
+      <JoinPartyButton />
     </div>
   )
 }

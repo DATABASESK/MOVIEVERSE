@@ -34,6 +34,7 @@ export default function CastToTV() {
 
   const peerRef = useRef(null);
   const connRef = useRef(null);
+  const autoSentRef = useRef(false);
   const modeRef = useRef("idle");
   modeRef.current = mode;
 
@@ -78,7 +79,10 @@ export default function CastToTV() {
           } else if (msg.type === "message") {
             showBanner(`💬 ${msg.text}`);
           } else if (msg.type === "open" && msg.path) {
-            window.location.href = msg.path;
+            // Ignore if we are already on that page — otherwise the phone
+            // re-sending "open" after our hello reloads us forever.
+            const current = window.location.pathname + window.location.search;
+            if (msg.path !== current) window.location.href = msg.path;
           } else if (msg.type === "stop") {
             window.location.href = "/tv";
           }
@@ -119,8 +123,15 @@ export default function CastToTV() {
         conn.on("data", (msg) => {
           if (msg?.type === "hello") {
             setTvConnected(true);
-            setStatus("📺 TV connected! Sending the movie…");
-            conn.send({ type: "open", path: watchPath(castCode) });
+            if (!autoSentRef.current) {
+              autoSentRef.current = true;
+              setStatus("📺 TV connected! Sending the movie…");
+              conn.send({ type: "open", path: watchPath(castCode) });
+            } else {
+              // TV reconnected from the watch page — don't resend "open",
+              // that caused an endless refresh loop on the TV.
+              setStatus("📺 TV connected! Use the remote buttons below.");
+            }
           }
         });
         conn.on("close", () => {
