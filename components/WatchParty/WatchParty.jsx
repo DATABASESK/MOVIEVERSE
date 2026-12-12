@@ -37,6 +37,22 @@ function loadPeerJs() {
   return peerJsPromise;
 }
 
+function formatTime(sec) {
+  const t = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), ss = t % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}`
+    : `${m}:${String(ss).padStart(2, "0")}`;
+}
+function parseTime(str) {
+  const parts = String(str || "").trim().split(":").map((x) => parseInt(x, 10));
+  if (parts.some((n) => Number.isNaN(n))) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 1) return parts[0] * 60;
+  return null;
+}
+
 function makeRoomCode() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -64,6 +80,8 @@ export default function WatchParty() {
   const [countdown, setCountdown] = useState(null);
   const [banner, setBanner] = useState("");
   const [copied, setCopied] = useState(false);
+  const [hostElapsed, setHostElapsed] = useState(null);
+  const [syncInput, setSyncInput] = useState("");
 
   const peerRef = useRef(null);
   const connsRef = useRef(new Map()); // peerId -> { conn, name }
@@ -72,6 +90,9 @@ export default function WatchParty() {
   const nameRef = useRef("");
   const chatEndRef = useRef(null);
   const countdownTimerRef = useRef(null);
+  // Party clock: movie position = baseElapsed + (now - startedAt) while playing.
+  const clockRef = useRef({ baseElapsed: 0, startedAt: Date.now(), playing: true });
+  const pageOpenedAtRef = useRef(Date.now());
 
   modeRef.current = mode;
   codeRef.current = code;
@@ -87,6 +108,14 @@ export default function WatchParty() {
       list.push({ id: peerId, name: entry.name || "Guest", host: false });
     });
     return list;
+  }, []);
+
+  const clockElapsed = useCallback(() => {
+    const c = clockRef.current;
+    return c.baseElapsed + (c.playing ? (Date.now() - c.startedAt) / 1000 : 0);
+  }, []);
+  const setClock = useCallback((elapsed, playing) => {
+    clockRef.current = { baseElapsed: Math.max(0, elapsed || 0), startedAt: Date.now(), playing: playing !== false };
   }, []);
 
   const broadcast = useCallback((msg, exceptPeerId) => {
@@ -129,13 +158,25 @@ export default function WatchParty() {
             type: "welcome",
             members: list,
             movie: { MovieId, mediaType, season, episode, title },
+            sync: { elapsed: clockElapsed(), playing: clockRef.current.playing },
           });
         }
         break;
       }
       case "welcome": {
         setMembers(msg.members || []);
-        setStatus("Connected! Waiting for the host to start.");
+        if (msg.sync) {
+          setClock(msg.sync.elapsed, msg.sync.playing);
+          setHostElapsed(msg.sync.elapsed);
+          setStatus(`Connected! Host is at ${formatTime(msg.sync.elapsed)} — syncing your player to the same time.`);
+          if (msg.sync.elapsed > 20) {
+            window.dispatchEvent(new CustomEvent("movieverse:party-seek", { detail: { seconds: Math.floor(msg.sync.elapsed) } }));
+            setBanner(`⏩ Host is at ${formatTime(msg.sync.elapsed)}. If your player did not jump there, seek to ${formatTime(msg.sync.elapsed)} manually.`);
+            setTimeout(() => setBanner(""), 15000);
+          }
+        } else {
+          setStatus("Connected! Waiting for the host to start.");
+        }
         const m = msg.movie;
         if (m && String(m.MovieId) !== String(MovieId)) {
           const params = new URLSearchParams({ media_type: m.mediaType });
@@ -150,6 +191,10 @@ export default function WatchParty() {
         }
         break;
       }
+      case "sync": {
+        if (msg.sync) { setClock(msg.sync.elapsed, msg.sync.playing); setHostElapsed(msg.sync.elapsed); }
+        break;
+      }
       case "members":
         setMembers(msg.members || []);
         break;
@@ -161,6 +206,8 @@ export default function WatchParty() {
         pushMessage({ system: true, text: msg.text });
         break;
       case "countdown":
+        setClock(0, true);
+        clockRef.current.startedAt = msg.startAt;
         pushMessage({ system: true, text: "Host is starting the movie for everyone…" });
         restartPlayerTogether(msg.startAt);
         break;
@@ -169,6 +216,8 @@ export default function WatchParty() {
         const text = msg.type === "pause"
           ? `⏸️ ${msg.name} paused — pause your player too${msg.at ? ` (around ${msg.at})` : ""}`
           : `▶️ ${msg.name} resumed — press play!`;
+        if (msg.type === "pause") setClock(clockElapsed(), false);
+        if (msg.type === "resume") setClock(clockElapsed(), true);
         setBanner(text);
         pushMessage({ system: true, text });
         setTimeout(() => setBanner(""), 8000);
@@ -181,7 +230,7 @@ export default function WatchParty() {
       default:
         break;
     }
-  }, [MovieId, mediaType, season, episode, title, code, broadcast, memberList, pushMessage, restartPlayerTogether]);
+  }, [MovieId, mediaType, season, episode, title, code, broadcast, memberList, pushMessage, restartPlayerTogether, clockElapsed, setClock]);
 
   const leaveParty = useCallback(() => {
     connsRef.current.forEach((entry) => { try { entry.conn.close(); } catch (e) {} });
@@ -204,6 +253,7 @@ export default function WatchParty() {
       const peer = new Peer(ROOM_PREFIX + roomCode);
       peerRef.current = peer;
       peer.on("open", () => {
+        setClock((Date.now() - pageOpenedAtRef.current) / 1000, true);
         setCode(roomCode);
         setMode("host");
         setMembers([{ id: "host", name: displayName, host: true }]);
@@ -233,7 +283,7 @@ export default function WatchParty() {
     } catch (e) {
       setStatus("Watch Party could not load. Check your connection and retry.");
     }
-  }, [name, title, handleMessage, memberList, broadcast, pushMessage]);
+  }, [name, title, handleMessage, memberList, broadcast, pushMessage, setClock]);
 
   const joinParty = useCallback(async (rawCode) => {
     const roomCode = (rawCode || joinCode).trim().toUpperCase();
@@ -308,6 +358,19 @@ export default function WatchParty() {
   }, [name]);
 
   useEffect(() => {
+    if (mode === "idle") return undefined;
+    const tick = () => {
+      setHostElapsed(clockElapsed());
+      if (modeRef.current === "host") {
+        broadcast({ type: "sync", sync: { elapsed: clockElapsed(), playing: clockRef.current.playing } });
+      }
+    };
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => clearInterval(id);
+  }, [mode, broadcast, clockElapsed]);
+
+  useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -350,6 +413,8 @@ export default function WatchParty() {
   const startTogether = () => {
     if (mode !== "host") return;
     const startAt = Date.now() + 4000;
+    setClock(0, true);
+    clockRef.current.startedAt = startAt;
     broadcast({ type: "countdown", startAt });
     pushMessage({ system: true, text: "Starting the movie for everyone…" });
     restartPlayerTogether(startAt);
@@ -441,6 +506,35 @@ export default function WatchParty() {
                     {m.host ? "👑 " : ""}{m.name}
                   </span>
                 ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 bg-[#14131c] rounded-md px-3 py-2 text-sm">
+                <span>🕐 {mode === "host" ? "Party time" : "Host is at"} <b>{formatTime(hostElapsed || 0)}</b></span>
+                {mode === "guest" && (
+                  <button type="button" onClick={() => {
+                    const sec = Math.floor(clockElapsed());
+                    window.dispatchEvent(new CustomEvent("movieverse:party-seek", { detail: { seconds: sec } }));
+                    setBanner(`⏩ Syncing to ${formatTime(sec)}. If the player does not jump, seek to ${formatTime(sec)} manually.`);
+                    setTimeout(() => setBanner(""), 12000);
+                  }} className="bg-[#e50914] hover:bg-[#f6121d] text-white font-semibold rounded-md px-3 py-1">
+                    Sync to host
+                  </button>
+                )}
+                {mode === "host" && (
+                  <>
+                    <input value={syncInput} onChange={(e) => setSyncInput(e.target.value)} placeholder="My time e.g. 24:10" className="bg-[#2a2938] rounded-md px-2 py-1 outline-none w-32" />
+                    <button type="button" onClick={() => {
+                      const sec = parseTime(syncInput);
+                      if (sec === null) { setStatus("Enter your current movie time like 24:10 or 1:05:30."); return; }
+                      setClock(sec, true);
+                      setHostElapsed(sec);
+                      broadcast({ type: "sync", sync: { elapsed: sec, playing: true } });
+                      setStatus(`Party time set to ${formatTime(sec)}. Guests joining now will sync to this time.`);
+                    }} className="bg-[#484460] hover:bg-[#554f73] font-semibold rounded-md px-3 py-1">
+                      Set party time
+                    </button>
+                  </>
+                )}
               </div>
 
               {mode === "host" && (
