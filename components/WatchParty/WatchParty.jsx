@@ -241,10 +241,17 @@ export default function WatchParty() {
       const Peer = await loadPeerJs();
       const peer = new Peer();
       peerRef.current = peer;
+      const joinTimeout = setTimeout(() => {
+        if (modeRef.current !== "guest") {
+          try { peer.destroy(); } catch (e) {}
+          setStatus("Party not found — the host may have closed the page. Ask the host to create a new party and share a fresh link.");
+        }
+      }, 15000);
       peer.on("open", () => {
         const conn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
         connsRef.current.set(conn.peer, { conn, name: "Host" });
         conn.on("open", () => {
+          clearTimeout(joinTimeout);
           setCode(roomCode);
           setMode("guest");
           conn.send({ type: "hello", name: displayName });
