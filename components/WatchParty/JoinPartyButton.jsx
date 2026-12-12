@@ -97,7 +97,7 @@ export default function JoinPartyButton({ isMobile }) {
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4" onClick={() => !busy && setOpen(false)}>
           <div className="w-full max-w-sm rounded-xl bg-[#1b1a24] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="text-lg font-semibold">🎉 Join Watch Party</div>
-            <p className="mt-1 text-sm text-slate-400">Enter your friend's party code — we'll take you straight to the movie they're watching.</p>
+            <p className="mt-1 text-sm text-slate-400">Enter the party code from your friend — we will take you straight to the movie they are watching.</p>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="mt-4 w-full rounded-md bg-[#262433] px-3 py-2 outline-none placeholder:text-slate-500" />
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Party code (e.g. X5SR34)" className="mt-2 w-full rounded-md bg-[#262433] px-3 py-2 uppercase tracking-widest outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500" />
             {status && <div className="mt-3 text-sm text-slate-300">{status}</div>}
